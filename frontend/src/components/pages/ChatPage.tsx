@@ -76,6 +76,16 @@ export function ChatPage({ jobs, submit, openSignal }: Props) {
     threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
 
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && selectedCitation) {
+        setSelectedCitation(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedCitation]);
+
   const openSession = useCallback((id: string | null) => {
     setActiveSession(id);
     setError(null);
@@ -359,9 +369,15 @@ export function ChatPage({ jobs, submit, openSignal }: Props) {
           </button>
           <input
             className="flex-1 rounded-md border border-hairline bg-panel px-4 py-2.5 font-sans text-sm text-ink placeholder:text-dim focus:outline-none focus:border-signal/60"
-            placeholder="Ask about this topic..."
+            placeholder="Ask about this topic... (Cmd+Enter to send)"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                if (input.trim() && !sending) void sendMessage(input.trim());
+              }
+            }}
             disabled={sending}
           />
           <button
