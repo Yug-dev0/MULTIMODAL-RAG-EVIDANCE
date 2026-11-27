@@ -613,7 +613,7 @@
 
   <!-- Instruction Hint -->
   <div class="instructions-overlay">
-    [DRAG TO ROTATE SCENE] &nbsp;&nbsp;&nbsp;&nbsp; [SCROLL TO ZOOM] &nbsp;&nbsp;&nbsp;&nbsp; [CLICK NODE TO INSPECT] &nbsp;&nbsp;&nbsp;&nbsp; [PRESS 'F' FOR FULLSCREEN]
+    [DRAG TO ROTATE] &nbsp;&nbsp;&nbsp;&nbsp; [SCROLL TO ZOOM] &nbsp;&nbsp;&nbsp;&nbsp; [CLICK NODE TO INSPECT] &nbsp;&nbsp;&nbsp;&nbsp; ['R' RESET CAM] &nbsp;&nbsp;&nbsp;&nbsp; ['F' FULLSCREEN]
   </div>
 
   <!-- HUD Grid Layout -->
@@ -628,6 +628,12 @@
       <div class="header-nav">
         <button class="nav-btn active" id="btn-scene-1">DATABASE LOAD QUERY</button>
         <button class="nav-btn" id="btn-scene-2">INGESTION SCHEMA</button>
+        <button class="audio-toggle" id="auto-rotate-btn" title="Toggle Auto-Rotation">
+          ⟳
+        </button>
+        <button class="audio-toggle" id="reset-cam-btn" title="Reset Camera View (R)">
+          ⌖
+        </button>
         <button class="audio-toggle" id="audio-btn" title="Toggle Interaction Synth SFX">
           🔊
         </button>
@@ -868,6 +874,28 @@
       }
     });
 
+    // Auto-Rotate toggle & Camera Reset controls
+    const autoRotateBtn = document.getElementById('auto-rotate-btn');
+    if (autoRotateBtn) {
+      autoRotateBtn.addEventListener('click', () => {
+        autoRotateEnabled = !autoRotateEnabled;
+        autoRotateBtn.classList.toggle('active', autoRotateEnabled);
+        autoRotateBtn.style.opacity = autoRotateEnabled ? '1' : '0.5';
+        playSynthNote(480, 0.08, 'sine', 0.04);
+      });
+    }
+
+    const resetCamBtn = document.getElementById('reset-cam-btn');
+    if (resetCamBtn) {
+      resetCamBtn.addEventListener('click', resetCamera);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === 'r' || e.key === 'R') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        resetCamera();
+      }
+    });
+
     // Populate Modality Ingestion Meter signals
     function makeSignalBars(containerId, count, maxVal) {
       const el = document.getElementById(containerId);
@@ -1096,7 +1124,17 @@
     // Camera Orbit Controls State
     let isDragging = false;
     let previousMousePosition = { x: 0, y: 0 };
-    let cameraRotation = { theta: 0, phi: Math.PI / 2.5, radius: 65 };
+    let autoRotateEnabled = true;
+    const defaultCameraRotation = { theta: 0, phi: Math.PI / 2.5, radius: 65 };
+    let cameraRotation = { ...defaultCameraRotation };
+
+    function resetCamera() {
+      cameraRotation.theta = defaultCameraRotation.theta;
+      cameraRotation.phi = defaultCameraRotation.phi;
+      cameraRotation.radius = defaultCameraRotation.radius;
+      if (camera) updateCameraPosition();
+      playSynthNote(520, 0.08, 'triangle', 0.05);
+    }
 
     function initThree() {
       const container = document.getElementById('webgl-container');
@@ -1664,7 +1702,7 @@
       requestAnimationFrame(animate);
 
       // Rotate scene slowly if camera isn't being dragged
-      if (!isDragging) {
+      if (!isDragging && autoRotateEnabled) {
         cameraRotation.theta += 0.0012;
         updateCameraPosition();
       }
