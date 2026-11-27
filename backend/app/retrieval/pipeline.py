@@ -24,14 +24,28 @@ async def _entities_for_query_isolated(query_text):
         return await entities_for_query(s, query_text)
 
 
+async def _get_superseded_map(driver, candidate_ids: list[str]) -> dict[str, str]:
+    """Finds evidence units that have been marked as superseded/contradicted in Neo4j."""
+    if not candidate_ids:
+        return {}
+    try:
+        async with driver.session() as s:
+            result = await s.run(
+                "MATCH (old)-[r]->(newer) "
+                "WHERE (r.relationship_type = 'contradicts' OR type(r) = 'CONTRADICTS') "
+                "  AND old.id IN $ids "
+                "RETURN old.id AS old_id, newer.id AS newer_id",
+                ids=candidate_ids,
+            )
+            return {record["old_id"]: record["newer_id"] async for record in result}
+    except Exception:
+        return {}
+
+
 async def run_query(session, driver, query_text: str, top_k: int = 10, allowed_source_ids: list | None = None):
     query_embedding = (await embed_texts([query_text]))[0]
 
-    # Previously these three ran one after another on the shared route
-    # session. A single AsyncSession can't be used from concurrent
-    # coroutines, so each gets its own isolated session here instead — that
-    # makes it safe to run them concurrently, overlapping their latency
-    # rather than paying for it three times in a row.
+    # Run the three initial search paths concurrently using isolated sessions
     evidence_hits, event_hits, entities = await asyncio.gather(
         _vector_search_evidence_isolated(query_embedding, top_k, allowed_source_ids),
         _vector_search_events_isolated(query_embedding, top_k, allowed_source_ids),
@@ -40,28 +54,26 @@ async def run_query(session, driver, query_text: str, top_k: int = 10, allowed_s
     vector_hits = {str(u.id): sim for u, sim in evidence_hits}
     seed_ids = list(vector_hits.keys())
 
-    # Both are independent Neo4j reads (each opens its own driver session
-    # internally) — safe and cheap to run together even when one side's
-    # input list is empty (an empty `IN []` just matches nothing).
-    entity_hit_ids_raw, graph_hit_ids_raw = await asyncio.gather(
+    # Concurrently execute entity expansion, multi-hop traversal, and contradiction checks
+    entity_hit_ids_raw, graph_hit_ids_raw, superseded_by = await asyncio.gather(
         evidence_linked_to_entities(driver, [e.id for e in entities]),
         graph_expand(driver, seed_ids, hops=2),
+        _get_superseded_map(driver, seed_ids),
     )
     entity_hit_ids = set(entity_hit_ids_raw)
     graph_hit_ids = set(graph_hit_ids_raw)
 
     confidences = {str(u.id): u.confidence for u, _ in evidence_hits}
     ranked = fuse_and_rerank(
-        vector_hits=vector_hits, graph_hit_ids=graph_hit_ids,
-        entity_hit_ids=entity_hit_ids, confidences=confidences,
+        vector_hits=vector_hits,
+        graph_hit_ids=graph_hit_ids,
+        entity_hit_ids=entity_hit_ids,
+        confidences=confidences,
+        superseded_by=superseded_by,
     )
 
     top_ids = [r.id for r in ranked[:top_k]]
     if top_ids:
-        # Graph/entity expansion can pull in ids from outside the vector
-        # hits (and thus outside allowed_source_ids) -- re-apply the scope
-        # here so a scoped chat session can never surface another topic's
-        # evidence, regardless of which signal originally proposed it.
         stmt = select(EvidenceUnit).where(EvidenceUnit.id.in_(top_ids))
         if allowed_source_ids is not None:
             stmt = stmt.where(EvidenceUnit.source_id.in_(allowed_source_ids))
