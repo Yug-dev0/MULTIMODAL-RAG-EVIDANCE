@@ -99,11 +99,26 @@ def main() -> None:
         by_modality: dict[str, int] = {}
         for u in units:
             by_modality[u.modality.value] = by_modality.get(u.modality.value, 0) + 1
-        print(f"Sources: {len(sqlite.source_files())}")
-        print(f"Evidence units: {len(units)}")
+        sources = sqlite.source_files()
+        events = sqlite.all_events()
+
+        print("\n" + "═" * 56)
+        print(" 🌌 MULTIMODAL RAG PIPELINE — CORPUS DIAGNOSTICS")
+        print("═" * 56)
+        print(f"  📂 Ingested Sources   : {len(sources)}")
+        for s in sources:
+            print(f"     • {s['source_file']} ({s['source_type']}) → {s['unit_count']} units")
+        print(f"  🧩 Evidence Units     : {len(units)}")
         for modality, count in sorted(by_modality.items()):
-            print(f"  {modality}: {count}")
-        print(f"Knowledge events: {len(sqlite.all_events())}")
+            bar = "■" * min(20, max(1, count * 20 // (len(units) or 1)))
+            print(f"     [{modality:<10}] {count:>4}  {bar}")
+        print(f"  📚 Knowledge Events   : {len(events)}")
+        try:
+            g_stats = graph.stats()
+            print(f"  🕸️ Graph Entities     : {g_stats.get('entities', 0)}")
+        except Exception:
+            pass
+        print("═" * 56 + "\n")
         return
 
     if args.command == "ingest":
