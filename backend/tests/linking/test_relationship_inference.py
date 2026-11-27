@@ -19,3 +19,12 @@ async def test_infer_relationship_parses_structured_response():
     assert isinstance(result, RelationshipInference)
     assert result.related is True
     assert result.relationship_type == "explains"
+
+
+def test_get_inverse_relationship():
+    from app.linking.relationship_inference import get_inverse_relationship
+    assert get_inverse_relationship("explains") == "explained_by"
+    assert get_inverse_relationship("supports") == "supported_by"
+    assert get_inverse_relationship("corresponds_to") == "corresponds_to"
+    assert get_inverse_relationship("contradicts") == "contradicts"
+    assert get_inverse_relationship("depicts") == "depicted_by"
