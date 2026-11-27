@@ -1,5 +1,5 @@
 import logging
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from app.storage.graph import get_driver
 
 logger = logging.getLogger(__name__)
@@ -42,3 +42,35 @@ async def fetch_graph_snapshot(limit: int = 800) -> dict:
 @router.get("/graph")
 async def graph():
     return await fetch_graph_snapshot()
+
+
+@router.get("/entities/search")
+async def search_entities(
+    q: str = Query(..., min_length=1, max_length=100, description="Query string for entity name or alias"),
+    limit: int = Query(default=20, ge=1, le=100),
+):
+    """Searches canonical entities and their aliases in the knowledge graph."""
+    driver = None
+    try:
+        driver = get_driver()
+        async with driver.session() as session:
+            result = await session.run(
+                "MATCH (e:Entity) "
+                "WHERE toLower(e.canonical_name) CONTAINS toLower($q) "
+                "   OR any(alias IN coalesce(e.aliases, []) WHERE toLower(alias) CONTAINS toLower($q)) "
+                "OPTIONAL MATCH (e)<-[r]-() "
+                "RETURN e.id AS id, e.canonical_name AS canonical_name, "
+                "       e.entity_type AS entity_type, e.description AS description, "
+                "       coalesce(e.aliases, []) AS aliases, count(r) AS degree "
+                "ORDER BY degree DESC, e.canonical_name ASC LIMIT $limit",
+                q=q,
+                limit=limit,
+            )
+            entities = [dict(record) async for record in result]
+        return {"query": q, "count": len(entities), "results": entities}
+    except Exception as exc:
+        logger.warning("Entity search failed: %s", exc)
+        return {"query": q, "count": 0, "results": []}
+    finally:
+        if driver is not None:
+            await driver.close()
