@@ -34,9 +34,37 @@ class VectorStore:
         self.text.upsert(ids=[unit_id], embeddings=[vector], metadatas=[self._clean_metadata(metadata)],
                           documents=[document])
 
+    def add_batch_text(
+        self,
+        unit_ids: list[str],
+        vectors: list[list[float]],
+        metadatas: list[dict],
+        documents: list[str] | None = None,
+    ) -> None:
+        """Batch upserts multiple text embeddings for high-throughput indexing."""
+        if not unit_ids:
+            return
+        cleaned_meta = [self._clean_metadata(m) for m in metadatas]
+        docs = documents if documents is not None else ["" for _ in unit_ids]
+        self.text.upsert(ids=unit_ids, embeddings=vectors, metadatas=cleaned_meta, documents=docs)
+
     def add_image(self, unit_id: str, vector: list[float], metadata: dict, document: str = "") -> None:
         self.image.upsert(ids=[unit_id], embeddings=[vector], metadatas=[self._clean_metadata(metadata)],
-                           documents=[document])
+                            documents=[document])
+
+    def add_batch_image(
+        self,
+        unit_ids: list[str],
+        vectors: list[list[float]],
+        metadatas: list[dict],
+        documents: list[str] | None = None,
+    ) -> None:
+        """Batch upserts multiple image/CLIP embeddings."""
+        if not unit_ids:
+            return
+        cleaned_meta = [self._clean_metadata(m) for m in metadatas]
+        docs = documents if documents is not None else ["" for _ in unit_ids]
+        self.image.upsert(ids=unit_ids, embeddings=vectors, metadatas=cleaned_meta, documents=docs)
 
     def add_event(self, event_id: str, vector: list[float], metadata: dict, document: str = "") -> None:
         self.events.upsert(ids=[event_id], embeddings=[vector], metadatas=[self._clean_metadata(metadata)],
@@ -63,7 +91,10 @@ class VectorStore:
 
     def reset(self) -> None:
         for name in (TEXT_COLLECTION, IMAGE_COLLECTION, EVENT_COLLECTION):
-            self._client.delete_collection(name)
+            try:
+                self._client.delete_collection(name)
+            except Exception:
+                pass
         self.text = self._client.get_or_create_collection(TEXT_COLLECTION, metadata={"hnsw:space": "cosine"})
         self.image = self._client.get_or_create_collection(IMAGE_COLLECTION, metadata={"hnsw:space": "cosine"})
         self.events = self._client.get_or_create_collection(EVENT_COLLECTION, metadata={"hnsw:space": "cosine"})
