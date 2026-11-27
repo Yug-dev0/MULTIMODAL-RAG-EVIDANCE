@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from sqlalchemy import select, func
 from app.storage.models import EvidenceUnit, KnowledgeEvent
 
@@ -10,8 +12,25 @@ from app.storage.models import EvidenceUnit, KnowledgeEvent
 MIN_EVIDENCE_CHARS = 10
 
 
-async def vector_search_evidence(session, query_embedding: list[float], top_k: int = 10,
-                                  allowed_source_ids: list | None = None):
+def normalize_query_text(query: str) -> str:
+    """Normalizes query text: strips extra whitespace, normalizes unicode, and cleans stubs."""
+    if not query:
+        return ""
+    normalized = unicodedata.normalize("NFKC", query.strip())
+    # Collapse multiple whitespaces and control characters
+    return re.sub(r"\s+", " ", normalized)
+
+
+async def vector_search_evidence(
+    session,
+    query_embedding: list[float],
+    top_k: int = 10,
+    allowed_source_ids: list | None = None,
+):
+    """Executes pgvector cosine distance search over EvidenceUnit records."""
+    if allowed_source_ids is not None and len(allowed_source_ids) == 0:
+        return []
+
     distance = EvidenceUnit.embedding.cosine_distance(query_embedding)
     stmt = select(EvidenceUnit, distance.label("distance")).where(
         EvidenceUnit.embedding.is_not(None),
@@ -19,24 +38,30 @@ async def vector_search_evidence(session, query_embedding: list[float], top_k: i
     )
     if allowed_source_ids is not None:
         stmt = stmt.where(EvidenceUnit.source_id.in_(allowed_source_ids))
-    stmt = stmt.order_by(distance).limit(top_k)
+    stmt = stmt.order_by(distance).limit(max(1, top_k))
     result = await session.execute(stmt)
-    return [(row.EvidenceUnit, 1.0 - row.distance) for row in result]
+    return [(row.EvidenceUnit, max(0.0, min(1.0, 1.0 - float(row.distance)))) for row in result]
 
 
-async def vector_search_events(session, query_embedding: list[float], top_k: int = 10,
-                                allowed_source_ids: list | None = None):
+async def vector_search_events(
+    session,
+    query_embedding: list[float],
+    top_k: int = 10,
+    allowed_source_ids: list | None = None,
+):
+    """Executes pgvector cosine distance search over KnowledgeEvent records."""
+    if allowed_source_ids is not None and len(allowed_source_ids) == 0:
+        return []
+
     distance = KnowledgeEvent.embedding.cosine_distance(query_embedding)
     stmt = select(KnowledgeEvent, distance.label("distance")).where(KnowledgeEvent.embedding.is_not(None))
     if allowed_source_ids is not None:
         # An event has no source_id of its own -- scope it via its member
         # evidence units instead, so cross-topic events can't surface either.
-        # A subquery (rather than a join) sidesteps DISTINCT on a row that
-        # includes a plain `json` column, which Postgres can't compare.
         scoped_event_ids = select(EvidenceUnit.event_id).where(
             EvidenceUnit.source_id.in_(allowed_source_ids), EvidenceUnit.event_id.is_not(None)
         )
         stmt = stmt.where(KnowledgeEvent.id.in_(scoped_event_ids))
-    stmt = stmt.order_by(distance).limit(top_k)
+    stmt = stmt.order_by(distance).limit(max(1, top_k))
     result = await session.execute(stmt)
-    return [(row.KnowledgeEvent, 1.0 - row.distance) for row in result]
+    return [(row.KnowledgeEvent, max(0.0, min(1.0, 1.0 - float(row.distance)))) for row in result]
