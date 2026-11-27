@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from app.storage.db import get_session
 from app.storage.graph import get_driver
 from app.retrieval.pipeline import run_query
@@ -9,7 +9,9 @@ router = APIRouter()
 
 
 @router.get("/compare")
-async def compare(query: str):
+async def compare(
+    query: str = Query(..., min_length=1, max_length=2000, description="Query string to compare")
+):
     driver = get_driver()
     async with get_session() as session:
         multimodal_result = await run_query(session, driver, query)

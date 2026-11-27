@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.storage.db import get_session
 from app.storage.graph import get_driver
 from app.retrieval.pipeline import run_query
@@ -9,8 +9,8 @@ router = APIRouter()
 
 
 class QueryRequest(BaseModel):
-    query: str
-    top_k: int = 10
+    query: str = Field(..., min_length=1, max_length=2000, description="Search query string")
+    top_k: int = Field(default=10, ge=1, le=100, description="Maximum number of candidates")
 
 
 @router.post("/query")
