@@ -1,6 +1,7 @@
 import os
 import uuid
 from fastapi import APIRouter, UploadFile, Form, BackgroundTasks, HTTPException, Depends
+from pydantic import BaseModel
 from app.ingestion.orchestrator import JOBS, JobStatus, run_ingestion_job
 from app.storage.db import get_session
 from app.storage.repository import create_chat_session, get_chat_session
@@ -46,3 +47,13 @@ async def ingest_status(job_id: str):
 @router.get("/jobs")
 async def list_jobs():
     return sorted(JOBS.values(), key=lambda j: j.submitted_at, reverse=True)
+
+
+class BatchJobRequest(BaseModel):
+    job_ids: list[str]
+
+
+@router.post("/jobs/batch")
+async def batch_job_status(request: BatchJobRequest):
+    """Retrieves processing status for multiple jobs in a single request."""
+    return {jid: JOBS.get(jid) for jid in request.job_ids}
