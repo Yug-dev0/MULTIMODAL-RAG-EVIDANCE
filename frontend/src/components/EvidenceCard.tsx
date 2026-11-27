@@ -1,14 +1,23 @@
+import React, { useState } from "react";
 import { BASE_URL, Citation } from "../api/client";
 import { ModalityGlyph, SignalBar, modalityLabel } from "./ModalityGlyph";
 import { LocationBadge } from "./EvidencePreview";
 
 export function EvidenceCard({ citation, onClick }: { citation: Citation; onClick?: () => void }) {
   const Wrapper = onClick ? "button" : "div";
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(citation.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <Wrapper
       onClick={onClick}
-      className={`group w-full rounded-md border border-hairline bg-panel p-4 text-left transition-colors hover:border-signal/40 ${
+      className={`group w-full rounded-md border border-hairline bg-panel p-4 text-left transition-colors hover:border-signal/40 relative ${
         onClick ? "cursor-pointer" : ""
       }`}
     >
@@ -17,13 +26,23 @@ export function EvidenceCard({ citation, onClick }: { citation: Citation; onClic
           <ModalityGlyph modality={citation.modality} className="h-4 w-4" />
           <span className="eyebrow text-signal/90">{modalityLabel(citation.modality)}</span>
         </div>
-        <LocationBadge
-          u={{
-            modality: citation.modality, raw_locator: citation.source, content_text: citation.content,
-            timestamp_start: citation.timestamp_start, timestamp_end: citation.timestamp_end,
-            page_number: citation.page_number, confidence: citation.confidence,
-          }}
-        />
+        <div className="flex items-center gap-2">
+          <LocationBadge
+            u={{
+              modality: citation.modality, raw_locator: citation.source, content_text: citation.content,
+              timestamp_start: citation.timestamp_start, timestamp_end: citation.timestamp_end,
+              page_number: citation.page_number, confidence: citation.confidence,
+            }}
+          />
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-hairline bg-panel hover:bg-panel-muted text-dim hover:text-ink transition-colors"
+            title="Copy text snippet"
+          >
+            {copied ? "✓ Copied" : "Copy"}
+          </button>
+        </div>
       </div>
 
       {citation.thumbnail && (
