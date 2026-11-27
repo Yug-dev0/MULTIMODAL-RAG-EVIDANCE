@@ -613,7 +613,7 @@
 
   <!-- Instruction Hint -->
   <div class="instructions-overlay">
-    [DRAG TO ROTATE SCENE] &nbsp;&nbsp;&nbsp;&nbsp; [SCROLL TO ZOOM] &nbsp;&nbsp;&nbsp;&nbsp; [CLICK NODE TO INSPECT PROVENANCE]
+    [DRAG TO ROTATE SCENE] &nbsp;&nbsp;&nbsp;&nbsp; [SCROLL TO ZOOM] &nbsp;&nbsp;&nbsp;&nbsp; [CLICK NODE TO INSPECT] &nbsp;&nbsp;&nbsp;&nbsp; [PRESS 'F' FOR FULLSCREEN]
   </div>
 
   <!-- HUD Grid Layout -->
@@ -630,6 +630,9 @@
         <button class="nav-btn" id="btn-scene-2">INGESTION SCHEMA</button>
         <button class="audio-toggle" id="audio-btn" title="Toggle Interaction Synth SFX">
           🔊
+        </button>
+        <button class="audio-toggle" id="fullscreen-btn" title="Toggle Fullscreen (F)">
+          ⛶
         </button>
       </div>
     </header>
@@ -837,6 +840,31 @@
         setTimeout(() => playSynthNote(880, 0.15, 'sine', 0.05), 100);
       } else {
         e.target.innerText = '🔇';
+      }
+    });
+
+    // Fullscreen toggle & shortcut (F)
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    }
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', toggleFullscreen);
+    }
+    document.addEventListener('keydown', (e) => {
+      if ((e.key === 'f' || e.key === 'F') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+        toggleFullscreen();
+      }
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (fullscreenBtn) {
+        fullscreenBtn.innerText = document.fullscreenElement ? '🗗' : '⛶';
       }
     });
 
