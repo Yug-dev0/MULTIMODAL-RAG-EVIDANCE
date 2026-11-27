@@ -236,6 +236,40 @@ async function getAuthToken(): Promise<string | null> {
   return auth.currentUser.getIdToken();
 }
 
+export class ApiError extends Error {
+  status: number;
+  data?: unknown;
+  constructor(message: string, status: number, data?: unknown) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.data = data;
+  }
+}
+
+async function handleResponse<T>(res: Response, path: string): Promise<T> {
+  if (!res.ok) {
+    let errorDetail = `${path} failed with status ${res.status}`;
+    let errorData: unknown = undefined;
+    try {
+      const errorJson = await res.json();
+      errorData = errorJson;
+      if (errorJson && typeof errorJson === "object") {
+        const obj = errorJson as Record<string, unknown>;
+        if (typeof obj.detail === "string") {
+          errorDetail = obj.detail;
+        } else if (typeof obj.message === "string") {
+          errorDetail = obj.message;
+        }
+      }
+    } catch {
+      // response wasn't JSON
+    }
+    throw new ApiError(errorDetail, res.status, errorData);
+  }
+  return res.json();
+}
+
 async function getJson<T>(path: string): Promise<T> {
   const token = await getAuthToken();
   const headers: Record<string, string> = {};
@@ -243,8 +277,7 @@ async function getJson<T>(path: string): Promise<T> {
     headers["Authorization"] = `Bearer ${token}`;
   }
   const res = await fetch(`${BASE_URL}${path}`, { headers });
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
-  return res.json();
+  return handleResponse<T>(res, path);
 }
 
 async function ingest(file: File, sourceType: string, sessionId?: string): Promise<{ job_id: string; session_id: string }> {
@@ -265,8 +298,7 @@ async function ingest(file: File, sourceType: string, sessionId?: string): Promi
     body: formData
   });
 
-  if (!res.ok) throw new Error(`ingest failed: ${res.status}`);
-  return res.json();
+  return handleResponse<{ job_id: string; session_id: string }>(res, "/ingest");
 }
 
 async function postJson<T>(path: string, body?: unknown): Promise<T> {
@@ -278,8 +310,7 @@ async function postJson<T>(path: string, body?: unknown): Promise<T> {
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw new Error(`${path} failed: ${res.status}`);
-  return res.json();
+  return handleResponse<T>(res, path);
 }
 
 async function createChatSession(): Promise<ChatSessionSummary> {
@@ -320,8 +351,7 @@ async function query(queryText: string, topK = 10): Promise<QueryResponse> {
     headers,
     body: JSON.stringify({ query: queryText, top_k: topK }),
   });
-  if (!res.ok) throw new Error(`query failed: ${res.status}`);
-  return res.json();
+  return handleResponse<QueryResponse>(res, "/query");
 }
 
 async function compare(queryText: string): Promise<CompareResponse> {
@@ -334,8 +364,7 @@ async function compare(queryText: string): Promise<CompareResponse> {
   const res = await fetch(`${BASE_URL}/compare?query=${encodeURIComponent(queryText)}`, {
     headers
   });
-  if (!res.ok) throw new Error(`compare failed: ${res.status}`);
-  return res.json();
+  return handleResponse<CompareResponse>(res, "/compare");
 }
 
 async function getStatsSummary(): Promise<StatsSummary> {
@@ -388,8 +417,7 @@ async function deleteChatSession(sessionId: string): Promise<{ status: string }>
     method: "DELETE",
     headers,
   });
-  if (!res.ok) throw new Error(`delete session failed: ${res.status}`);
-  return res.json();
+  return handleResponse<{ status: string }>(res, `/sessions/${sessionId}`);
 }
 
 async function deleteSource(sourceId: string): Promise<{ status: string }> {
@@ -400,13 +428,25 @@ async function deleteSource(sourceId: string): Promise<{ status: string }> {
     method: "DELETE",
     headers,
   });
-  if (!res.ok) throw new Error(`delete source failed: ${res.status}`);
-  return res.json();
+  return handleResponse<{ status: string }>(res, `/sources/${sourceId}`);
+}
+
+async function getBatchJobs(jobIds: string[]): Promise<Record<string, JobStatus | null>> {
+  return postJson<Record<string, JobStatus | null>>("/jobs/batch", { job_ids: jobIds });
+}
+
+async function exportSession(sessionId: string, format: "json" | "markdown" = "json"): Promise<string | unknown> {
+  const token = await getAuthToken();
+  const headers: Record<string, string> = {};
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const res = await fetch(`${BASE_URL}/sessions/${sessionId}/export?format=${format}`, { headers });
+  if (!res.ok) throw new ApiError(`export failed: ${res.status}`, res.status);
+  return format === "markdown" ? res.text() : res.json();
 }
 
 export const apiClient = {
-  ingest, getIngestStatus, getJobs, query, compare,
+  ingest, getIngestStatus, getJobs, getBatchJobs, query, compare,
   getStatsSummary, getRecentActivity, getTopEntities, getSources, deleteSource, getEvents, getEventDetail, getEvidence,
   getEvidenceByQuery, getRecentQueries, getEvalSessionSummary,
-  createChatSession, listChatSessions, getChatMessages, sendChatQuery, deleteChatSession,
+  createChatSession, listChatSessions, getChatMessages, sendChatQuery, deleteChatSession, exportSession,
 };
