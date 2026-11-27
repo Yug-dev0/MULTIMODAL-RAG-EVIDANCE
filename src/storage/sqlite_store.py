@@ -142,6 +142,25 @@ class SQLiteStore:
     def source_files(self) -> list[sqlite3.Row]:
         return self._conn.execute("SELECT * FROM source_files").fetchall()
 
+    def count_units(self) -> int:
+        """Returns the total number of ingested evidence units."""
+        return self._conn.execute("SELECT COUNT(*) FROM evidence_units").fetchone()[0]
+
+    def paginate(self, limit: int = 50, offset: int = 0) -> list[EvidenceUnit]:
+        """Returns paginated evidence units."""
+        rows = self._conn.execute(
+            "SELECT data FROM evidence_units ORDER BY start_time ASC, id ASC LIMIT ? OFFSET ?",
+            (max(1, limit), max(0, offset)),
+        ).fetchall()
+        return [EvidenceUnit.model_validate_json(r["data"]) for r in rows]
+
+    def delete_source(self, source_file: str) -> int:
+        """Deletes all evidence units and metadata associated with a source file."""
+        cur = self._conn.execute("DELETE FROM evidence_units WHERE source_file = ?", (source_file,))
+        self._conn.execute("DELETE FROM source_files WHERE source_file = ?", (source_file,))
+        self._conn.commit()
+        return cur.rowcount
+
     # --- knowledge events --------------------------------------------------
 
     def upsert_events(self, events: list[KnowledgeEvent]) -> None:
