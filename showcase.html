@@ -1278,11 +1278,29 @@
         }
       });
 
-      // Handle Window Resize
+      // WebGL context loss and recovery handling
+      renderer.domElement.addEventListener('webglcontextlost', (event) => {
+        event.preventDefault();
+        console.warn('[SHOWCASE] WebGL context lost. Pausing rendering loop.');
+      }, false);
+
+      renderer.domElement.addEventListener('webglcontextrestored', () => {
+        console.info('[SHOWCASE] WebGL context restored. Refreshing graph resources.');
+        clearGraph();
+        loadGraph(activeSceneKey);
+      }, false);
+
+      // Handle Window Resize with debouncing
+      let resizeTimeout = null;
       window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(() => {
+          if (!camera || !renderer) return;
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        }, 50);
       });
 
       // Start animation loop
