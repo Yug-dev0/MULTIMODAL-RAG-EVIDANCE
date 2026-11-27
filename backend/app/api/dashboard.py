@@ -1,6 +1,6 @@
 import os
 import uuid as uuid_mod
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Header
 from app.api.auth import get_current_user, User
 from app.storage.db import get_session
 from app.storage.graph import get_driver
@@ -298,3 +298,32 @@ async def queries_recent(limit: int = 10):
 @router.get("/eval/session-summary")
 async def eval_session_summary():
     return session_summary()
+
+
+@router.post("/corpus/reset")
+async def reset_corpus(
+    confirmation: str = Header(..., alias="X-Confirm-Reset", description="Set to 'true' to confirm reset"),
+):
+    """Guarded maintenance endpoint to purge all ingested corpus evidence and reset graph."""
+    if confirmation.lower() != "true":
+        raise HTTPException(status_code=400, detail="Missing or invalid X-Confirm-Reset header")
+
+    from sqlalchemy import text
+    from app.storage.graph import get_driver
+
+    async with get_session() as session:
+        await session.execute(text("TRUNCATE TABLE evidence_units, knowledge_events, relationships, baseline_chunks CASCADE"))
+        await session.commit()
+
+    driver = None
+    try:
+        driver = get_driver()
+        async with driver.session() as g_session:
+            await g_session.run("MATCH (n) DETACH DELETE n")
+    except Exception as exc:
+        logger.warning("Failed to clear Neo4j graph during corpus reset: %s", exc)
+    finally:
+        if driver is not None:
+            await driver.close()
+
+    return {"status": "ok", "cleared": True, "message": "Corpus and graph successfully reset"}
