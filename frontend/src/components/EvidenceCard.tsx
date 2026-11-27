@@ -34,14 +34,13 @@ export function EvidenceCard({ citation, onClick }: { citation: Citation; onClic
               page_number: citation.page_number, confidence: citation.confidence,
             }}
           />
-          <button
-            type="button"
+          <span
             onClick={handleCopy}
-            className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-hairline bg-panel hover:bg-panel-muted text-dim hover:text-ink transition-colors"
+            className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-hairline bg-panel hover:bg-panel-muted text-dim hover:text-ink transition-colors cursor-pointer select-none"
             title="Copy text snippet"
           >
             {copied ? "✓ Copied" : "Copy"}
-          </button>
+          </span>
         </div>
       </div>
 
