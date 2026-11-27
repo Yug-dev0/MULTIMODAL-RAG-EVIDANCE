@@ -172,13 +172,16 @@ class GraphStore:
         reachable from `entity_name` (and its co-referent cluster) within
         `hops` bipartite/cross-modal steps.
         """
+        if not entity_name or not str(entity_name).strip():
+            return {}
+        safe_hops = max(1, min(5, int(hops)))
         frontier: dict[str, dict] = {}
         for uid, conf in self.evidence_ids_mentioning(entity_name):
             frontier[uid] = {"confidence": conf, "hop": 1, "via": "MENTIONS"}
 
         current_ids = list(frontier.keys())
         hop = 2
-        while hop <= hops and current_ids:
+        while hop <= safe_hops and current_ids:
             next_ids = []
             for uid in current_ids:
                 for bid, conf, rel_type in self.cross_modal_neighbors(uid):
@@ -207,6 +210,17 @@ class GraphStore:
             p, s, c = res.get_next()
             out.append((p, s, "incoming", c))
         return out
+
+    def stats(self) -> dict:
+        """Returns node and edge summary counts from the Kuzu graph."""
+        res_nodes = self._conn.execute("MATCH (u:EvidenceUnit) RETURN count(u)").get_next()[0]
+        res_entities = self._conn.execute("MATCH (e:Entity) RETURN count(e)").get_next()[0]
+        res_events = self._conn.execute("MATCH (ev:KnowledgeEvent) RETURN count(ev)").get_next()[0]
+        return {
+            "evidence_units": res_nodes,
+            "entities": res_entities,
+            "knowledge_events": res_events,
+        }
 
     def close(self) -> None:
         pass
