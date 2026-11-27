@@ -1,5 +1,6 @@
 import type { ActivityItem } from "../../api/client";
 import { ModalityGlyph, modalityLabel } from "../ModalityGlyph";
+import { Skeleton } from "../common/Skeleton";
 
 function timeAgo(ms: number): string {
   const s = Math.round((Date.now() - ms) / 1000);
@@ -12,7 +13,26 @@ const STATUS_LABEL: Record<string, string> = {
   done: "Completed", running: "Processing…", pending: "Queued", failed: "Failed",
 };
 
-export function ActivityFeed({ items }: { items: ActivityItem[] }) {
+export function ActivityFeed({ items, loading = false }: { items: ActivityItem[]; loading?: boolean }) {
+  if (loading) {
+    return (
+      <div className="border border-hairline bg-panel p-4">
+        <p className="eyebrow mb-3">Recent activity</p>
+        <div className="flex flex-col gap-4 py-2">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="flex items-start gap-3">
+              <Skeleton className="mt-1 h-2 w-2 rounded-full flex-shrink-0" />
+              <div className="flex-1 flex flex-col gap-1.5">
+                <Skeleton className="h-4 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="border border-hairline bg-panel p-4">
       <p className="eyebrow mb-3">Recent activity</p>

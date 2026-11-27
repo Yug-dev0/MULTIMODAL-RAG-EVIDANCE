@@ -1,12 +1,31 @@
+import { Skeleton } from "../common/Skeleton";
+
 interface Props {
-  icon: React.ReactNode;
-  value: string;
-  label: string;
+  icon?: React.ReactNode;
+  value?: string;
+  label?: string;
   sublabel?: string;
   accent?: "signal" | "amber";
+  loading?: boolean;
 }
 
-export function StatCard({ icon, value, label, sublabel, accent = "signal" }: Props) {
+export function StatCard({ icon, value, label, sublabel, accent = "signal", loading = false }: Props) {
+  if (loading) {
+    return (
+      <div
+        className="card flex flex-col gap-3 border-l-[3px] p-5"
+        style={{ borderLeftColor: accent === "signal" ? "rgb(var(--c-signal))" : "rgb(var(--c-amber))" }}
+      >
+        <Skeleton className="h-9 w-9 rounded-md" />
+        <Skeleton className="h-8 w-24" />
+        <div className="flex flex-col gap-1.5">
+          <Skeleton className="h-4 w-28" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className="card flex flex-col gap-3 border-l-[3px] p-5"
