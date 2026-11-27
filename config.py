@@ -77,3 +77,20 @@ BASELINE_TOP_K = int(os.environ.get("BASELINE_TOP_K", "5"))
 
 for _dir in (DATA_RAW_DIR, DATA_PROCESSED_DIR, SQLITE_PATH.parent, CHROMA_DIR, KUZU_DIR):
     _dir.mkdir(parents=True, exist_ok=True)
+
+
+def get_config_summary() -> dict:
+    """Returns a dictionary summarizing active embedded pipeline configurations."""
+    return {
+        "llm_provider": LLM_PROVIDER,
+        "whisper_model": f"{WHISPER_MODEL_SIZE} ({WHISPER_DEVICE})",
+        "embedding_device": EMBEDDING_DEVICE,
+        "text_embedding_model": TEXT_EMBEDDING_MODEL,
+        "clip_model": CLIP_MODEL_NAME,
+        "temporal_window_s": TEMPORAL_COOCCURRENCE_WINDOW_SECONDS,
+        "fusion_weights": {
+            "vector": FUSION_WEIGHT_VECTOR,
+            "graph": FUSION_WEIGHT_GRAPH,
+            "confidence": FUSION_WEIGHT_CONFIDENCE,
+        },
+    }
