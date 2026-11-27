@@ -508,6 +508,21 @@
       display: flex;
       align-items: center;
       gap: 6px;
+      cursor: pointer;
+      padding: 3px 8px;
+      border-radius: 4px;
+      transition: background 0.2s, border-color 0.2s;
+      border: 1px solid transparent;
+    }
+
+    .legend-item:hover {
+      background: rgba(0, 242, 254, 0.12);
+      border-color: rgba(0, 242, 254, 0.25);
+    }
+
+    .legend-item.active {
+      background: rgba(0, 242, 254, 0.22);
+      border-color: var(--glow-teal);
     }
 
     .legend-dot {
@@ -745,7 +760,12 @@
             <span class="metadata-value" id="insp-location">01:24 - 01:45</span>
             
             <span class="metadata-label">CONFIDENCE:</span>
-            <span class="metadata-value" id="insp-confidence" style="color:var(--glow-teal); font-weight:bold;">0.982</span>
+            <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;">
+              <span class="metadata-value" id="insp-confidence" style="color:var(--glow-teal); font-weight:bold;">0.982</span>
+              <div style="width:60px; height:3px; background:rgba(255,255,255,0.15); border-radius:2px; overflow:hidden;">
+                <div id="insp-confidence-bar" style="width:98%; height:100%; background:var(--glow-teal); transition:width 0.3s ease;"></div>
+              </div>
+            </div>
             
             <span class="metadata-label">EXTRACTION:</span>
             <span class="metadata-value" id="insp-method">Whisper ASR</span>
@@ -790,12 +810,12 @@
   </div>
 
   <!-- Legend overlay positioned nicely in center bottom -->
-  <div class="legend-overlay">
-    <div class="legend-item"><span class="legend-dot dot-video"></span><span>Video Keyframe</span></div>
-    <div class="legend-item"><span class="legend-dot dot-audio"></span><span>Whisper Audio</span></div>
-    <div class="legend-item"><span class="legend-dot dot-pdf"></span><span>PDF Spec Page</span></div>
-    <div class="legend-item"><span class="legend-dot dot-entity"></span><span>Resolved Entity</span></div>
-    <div class="legend-item"><span class="legend-dot dot-event"></span><span>Knowledge Event</span></div>
+  <div class="legend-overlay" id="legend-overlay" title="Click a category to filter/isolate nodes in 3D scene">
+    <div class="legend-item" data-modality="video"><span class="legend-dot dot-video"></span><span>Video Keyframe</span></div>
+    <div class="legend-item" data-modality="audio"><span class="legend-dot dot-audio"></span><span>Whisper Audio</span></div>
+    <div class="legend-item" data-modality="pdf"><span class="legend-dot dot-pdf"></span><span>PDF Spec Page</span></div>
+    <div class="legend-item" data-modality="entity"><span class="legend-dot dot-entity"></span><span>Resolved Entity</span></div>
+    <div class="legend-item" data-modality="event"><span class="legend-dot dot-event"></span><span>Knowledge Event</span></div>
   </div>
 
   <!-- Three.js Visual Scene Script -->
@@ -894,6 +914,38 @@
       if ((e.key === 'r' || e.key === 'R') && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
         resetCamera();
       }
+    });
+
+    // Interactive Legend Category Filtering
+    let activeModalityFilter = null;
+    document.querySelectorAll('.legend-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const mod = item.getAttribute('data-modality');
+        if (activeModalityFilter === mod) {
+          activeModalityFilter = null;
+          item.classList.remove('active');
+        } else {
+          document.querySelectorAll('.legend-item').forEach(i => i.classList.remove('active'));
+          activeModalityFilter = mod;
+          item.classList.add('active');
+        }
+        playSynthNote(activeModalityFilter ? 620 : 440, 0.08, 'sine', 0.04);
+
+        if (typeof threeNodes !== 'undefined' && threeNodes.length > 0) {
+          threeNodes.forEach(mesh => {
+            const m = (mesh.userData && mesh.userData.modality ? mesh.userData.modality : '').toLowerCase();
+            const match = !activeModalityFilter || m.includes(activeModalityFilter);
+            if (mesh.material) {
+              mesh.material.opacity = match ? 0.95 : 0.15;
+              mesh.material.transparent = true;
+            }
+            if (mesh.children && mesh.children[0] && mesh.children[0].material) {
+              mesh.children[0].material.opacity = match ? 0.7 : 0.08;
+              mesh.children[0].material.transparent = true;
+            }
+          });
+        }
+      });
     });
 
     // Populate Modality Ingestion Meter signals
@@ -1366,6 +1418,15 @@
       document.getElementById('insp-confidence').innerText = data.confidence;
       document.getElementById('insp-method').innerText = data.method;
       document.getElementById('insp-body').innerText = data.body;
+
+      // Confidence gauge bar update
+      const rawConf = parseFloat(data.confidence);
+      const confPercent = !isNaN(rawConf) ? (rawConf <= 1.0 ? rawConf * 100 : rawConf) : 95;
+      const confBar = document.getElementById('insp-confidence-bar');
+      if (confBar) {
+        confBar.style.width = `${Math.min(100, Math.max(0, confPercent))}%`;
+        confBar.style.background = confPercent >= 85 ? 'var(--glow-teal)' : confPercent >= 70 ? 'var(--glow-amber)' : 'var(--glow-pink)';
+      }
 
       // Handle custom widgets
       const canvasPreview = document.getElementById('insp-canvas-preview');
