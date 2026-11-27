@@ -1,4 +1,5 @@
 import os
+import time
 import uuid
 from dotenv import load_dotenv
 
@@ -31,6 +32,15 @@ async def correlation_id_middleware(request: Request, call_next):
     request.state.request_id = req_id
     response = await call_next(request)
     response.headers["X-Request-ID"] = req_id
+    return response
+
+
+@app.middleware("http")
+async def response_timing_middleware(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = (time.perf_counter() - start_time) * 1000.0
+    response.headers["X-Response-Time-Ms"] = f"{duration_ms:.2f}"
     return response
 
 
