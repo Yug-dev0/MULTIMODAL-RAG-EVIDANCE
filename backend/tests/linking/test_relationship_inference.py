@@ -3,9 +3,8 @@ import pytest
 from unittest.mock import patch, MagicMock
 from app.linking.relationship_inference import infer_relationship, RelationshipInference
 
-pytestmark = pytest.mark.asyncio
 
-
+@pytest.mark.asyncio
 async def test_infer_relationship_parses_structured_response():
     fake_message = MagicMock()
     fake_message.content = json.dumps({

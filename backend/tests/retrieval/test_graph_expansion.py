@@ -6,6 +6,7 @@ from app.retrieval.graph_expansion import evidence_linked_to_entities, graph_exp
 pytestmark = pytest.mark.asyncio
 
 
+@pytest.mark.integration
 async def test_evidence_linked_to_entities_and_graph_expand():
     driver = get_driver()
     await setup_constraints(driver)
