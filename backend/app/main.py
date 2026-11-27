@@ -46,5 +46,16 @@ app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok"}
+async def health(detailed: bool = False):
+    if not detailed:
+        return {"status": "ok"}
+    from app.storage.health import check_all_datastores
+    datastores = await check_all_datastores()
+    return {
+        "status": datastores["status"],
+        "services": {
+            "api": "healthy",
+            "postgres": datastores["postgres"],
+            "neo4j": datastores["neo4j"],
+        },
+    }
