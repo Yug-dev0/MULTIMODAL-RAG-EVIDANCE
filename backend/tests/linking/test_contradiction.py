@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import pytest
 from unittest.mock import patch, MagicMock, AsyncMock
 from app.storage.models import KnowledgeEvent, Relationship
@@ -44,7 +44,7 @@ async def test_detect_and_record_contradictions_persists_relationship_for_confir
 async def test_detect_and_record_contradictions_handles_null_timestamps():
     # Events from non-timestamped sources (images, PDFs) have timestamp_start=None;
     # sorting must fall back to created_at instead of comparing None < None.
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     earlier = KnowledgeEvent(id=uuid.uuid4(), event_type="observation", title="t1", summary="Redis is used.",
                               timestamp_start=None, timestamp_end=None, confidence=0.9, entities=[],
                               metadata_json={}, created_at=now)

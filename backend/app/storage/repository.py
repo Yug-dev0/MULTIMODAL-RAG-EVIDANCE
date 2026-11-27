@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select, update
 from app.extraction.embeddings import embed_texts
 from app.storage.models import (
     EvidenceUnit, Entity, KnowledgeEvent, Relationship, BaselineChunk,
-    ChatSession, ChatMessage, SessionSource,
+    ChatSession, ChatMessage, SessionSource, utc_now,
 )
 
 
@@ -41,7 +41,7 @@ async def persist_evidence_unit(session, *, content_text, content_type, modality
     unit = EvidenceUnit(
         id=uuid.uuid4(), content_text=content_text, content_type=content_type, modality=modality,
         source_id=source_id, source_type=source_type, raw_locator=raw_locator,
-        extraction_method=extraction_method, extracted_at=datetime.utcnow(),
+        extraction_method=extraction_method, extracted_at=utc_now(),
         timestamp_start=timestamp_start, timestamp_end=timestamp_end, page_number=page_number,
         bbox=bbox, embedding=embedding, entities=[], keywords=[], confidence=confidence,
         confidence_factors=confidence_factors or {}, event_id=event_id,
@@ -72,7 +72,7 @@ async def persist_knowledge_event(session, *, event_type, title, summary, timest
     event = KnowledgeEvent(
         id=uuid.uuid4(), event_type=event_type, title=title, summary=summary,
         timestamp_start=timestamp_start, timestamp_end=timestamp_end, embedding=embedding,
-        confidence=confidence, entities=entities or [], created_at=datetime.utcnow(),
+        confidence=confidence, entities=entities or [], created_at=utc_now(),
         metadata_json=metadata_json or {},
     )
     session.add(event)
@@ -108,7 +108,7 @@ async def persist_baseline_chunk(session, *, content_text, source_id, source_typ
 
 
 def _utc_iso(dt: datetime) -> str:
-    # created_at/updated_at are stored as naive UTC (datetime.utcnow()); a
+    # created_at/updated_at are stored as naive UTC (utc_now()); a
     # plain .isoformat() has no offset, so browsers parse it as local time
     # and every relative timestamp in the UI drifts by the viewer's UTC
     # offset. Tag it explicitly so it round-trips as UTC on the client.
@@ -161,7 +161,7 @@ async def list_chat_sessions(session, owner_uid: str) -> list[dict]:
 
 
 async def touch_chat_session(session, session_id, *, title: str | None = None) -> None:
-    values = {"updated_at": datetime.utcnow()}
+    values = {"updated_at": utc_now()}
     if title is not None:
         values["title"] = title
     await session.execute(update(ChatSession).where(ChatSession.id == session_id).values(**values))

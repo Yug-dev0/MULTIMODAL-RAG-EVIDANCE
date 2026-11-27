@@ -1,6 +1,6 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import String, Float, Integer, DateTime, ForeignKey, JSON, Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID, ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -8,6 +8,10 @@ from pgvector.sqlalchemy import Vector
 from app.storage.db import Base
 
 EMBEDDING_DIM = 1536  # text-embedding-3-small
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 class RelationshipType(str, enum.Enum):
@@ -52,7 +56,7 @@ class KnowledgeEvent(Base):
     embedding: Mapped[list[float] | None] = mapped_column(Vector(EMBEDDING_DIM), nullable=True)
     confidence: Mapped[float] = mapped_column(Float)
     entities: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     metadata_json: Mapped[dict] = mapped_column(JSON, default=dict)
     evidence_units: Mapped[list["EvidenceUnit"]] = relationship(back_populates="event")
 
@@ -78,7 +82,7 @@ class EvidenceUnit(Base):
     source_type: Mapped[str] = mapped_column(String)
     raw_locator: Mapped[str] = mapped_column(String)
     extraction_method: Mapped[str] = mapped_column(String)
-    extracted_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    extracted_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
     timestamp_start: Mapped[float | None] = mapped_column(Float, nullable=True)
     timestamp_end: Mapped[float | None] = mapped_column(Float, nullable=True)
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -115,8 +119,8 @@ class ChatSession(Base):
     id: Mapped[uuid.UUID] = _uuid_col()
     owner_uid: Mapped[str] = mapped_column(String, index=True)
     title: Mapped[str] = mapped_column(String, default="New chat")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class ChatMessage(Base):
@@ -126,7 +130,7 @@ class ChatMessage(Base):
     role: Mapped[str] = mapped_column(String)
     content: Mapped[str] = mapped_column(String)
     citations_json: Mapped[list] = mapped_column(JSON, default=list)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class SessionSource(Base):
@@ -140,7 +144,7 @@ class SessionSource(Base):
     __tablename__ = "session_sources"
     source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("chat_sessions.id"), index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now)
 
 
 class BaselineChunk(Base):
