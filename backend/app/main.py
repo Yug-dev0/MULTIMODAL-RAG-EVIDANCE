@@ -1,4 +1,5 @@
 import os
+import uuid
 from dotenv import load_dotenv
 
 # Load environment variables from .env if present
@@ -22,6 +23,17 @@ from app.api.sessions import router as sessions_router
 from app.api.auth import get_current_user
 
 app = FastAPI(title="Multimodal RAG Pipeline")
+
+
+@app.middleware("http")
+async def correlation_id_middleware(request: Request, call_next):
+    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
+    request.state.request_id = req_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = req_id
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
