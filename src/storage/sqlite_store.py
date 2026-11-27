@@ -56,10 +56,27 @@ CREATE TABLE IF NOT EXISTS knowledge_events (
 class SQLiteStore:
     def __init__(self, db_path: Path | str | None = None):
         self.db_path = str(db_path or config.SQLITE_PATH)
-        self._conn = sqlite3.connect(self.db_path)
+        self._conn = sqlite3.connect(self.db_path, timeout=30.0)
         self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL;")
+        self._conn.execute("PRAGMA synchronous=NORMAL;")
         self._conn.executescript(SCHEMA)
         self._conn.commit()
+
+    def close(self) -> None:
+        """Closes the underlying SQLite database connection."""
+        if self._conn:
+            self._conn.close()
+
+    def vacuum(self) -> None:
+        """Reclaims unused disk space and defragments database file."""
+        self._conn.execute("VACUUM")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
 
     def upsert(self, units: list[EvidenceUnit]) -> None:
         rows = [
