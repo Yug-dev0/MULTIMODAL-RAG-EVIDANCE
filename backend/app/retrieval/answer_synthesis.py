@@ -49,11 +49,19 @@ _SCHEMA = {
 }
 
 
+def _format_evidence_item(u) -> str:
+    if getattr(u, "page_number", None):
+        loc = f"page {u.page_number}"
+    elif getattr(u, "timestamp_start", None) is not None:
+        loc = f"t={u.timestamp_start:.1f}s"
+    else:
+        loc = "doc"
+    return f"[{u.id}] ({u.modality}, {loc}) {u.content_text}"
+
+
 def _call_answer_model(query: str, ranked_evidence: list, ranked_events: list):
     client = OpenAI(api_key=os.environ["OPENAI_API_KEY"])
-    evidence_block = "\n".join(
-        f"[{u.id}] ({u.modality}, t={u.timestamp_start}) {u.content_text}" for u in ranked_evidence
-    )
+    evidence_block = "\n".join(_format_evidence_item(u) for u in ranked_evidence)
     events_block = "\n".join(f"- {e.title}: {e.summary}" for e in ranked_events)
     prompt = (
         f"Question: {query}\n\nRelevant knowledge events:\n{events_block}\n\n"
