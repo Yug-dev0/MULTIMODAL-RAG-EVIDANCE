@@ -1,4 +1,4 @@
-from app.retrieval.fusion_rerank import fuse_and_rerank
+from app.retrieval.fusion_rerank import fuse_and_rerank, reciprocal_rank_fusion
 
 
 def test_fuse_and_rerank_orders_by_weighted_score():
@@ -24,3 +24,15 @@ def test_fuse_and_rerank_downweights_superseded_evidence():
     new_item = next(r for r in ranked if r.id == "new")
     assert old_item.superseded is True
     assert old_item.score < new_item.score
+
+
+def test_reciprocal_rank_fusion_scoring():
+    list1 = ["doc_a", "doc_b", "doc_c"]
+    list2 = ["doc_b", "doc_a", "doc_d"]
+    rrf_scores = reciprocal_rank_fusion([list1, list2], k=60)
+    assert "doc_a" in rrf_scores
+    assert "doc_b" in rrf_scores
+    # doc_a: rank 0 in list1, rank 1 in list2 => 1/61 + 1/62
+    # doc_b: rank 1 in list1, rank 0 in list2 => 1/62 + 1/61
+    assert abs(rrf_scores["doc_a"] - rrf_scores["doc_b"]) < 1e-9
+    assert rrf_scores["doc_a"] > rrf_scores["doc_c"]
