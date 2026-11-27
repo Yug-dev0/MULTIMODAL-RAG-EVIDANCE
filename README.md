@@ -13,6 +13,10 @@
 [![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=for-the-badge&logo=openai&logoColor=white)](https://openai.com/)
 [![Author & Maker](https://img.shields.io/badge/Author%20%26%20Maker-Yug-00f2fe?style=for-the-badge)](#)
 
+[![Backend CI](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/frontend-ci.yml)
+[![CodeQL](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/codeql.yml/badge.svg)](https://github.com/Yug-dev0/MULTIMODAL-RAG-EVIDANCE/actions/workflows/codeql.yml)
+
 **Author & Maker:** Yug
 
 **Video, audio, images, and PDFs go in. A provenance-grounded knowledge graph you can chat with comes out —**
@@ -293,6 +297,38 @@ python run_eval.py http://localhost:8000
 | **Auth** | Firebase Authentication (JWT) | Real per-user session ownership, not a shared anonymous corpus. |
 | **Orchestration** | Docker Compose | One command to stand up Postgres, Neo4j, backend, and frontend together. |
 | **Testing** | pytest (backend), Vitest + React Testing Library (frontend) | 90+ backend tests, 35+ frontend tests, all exercising real behavior — no fabricated assertions. |
+
+---
+
+## 📚 Architecture & Developer Documentation
+
+- 📐 **[ARCHITECTURE.md](file:///Users/yug/Downloads/MULTIMODAL-RAG-EVIDANCE-main/ARCHITECTURE.md)**: In-depth technical architecture, complete Mermaid pipeline diagrams, mathematical formulas for temporal overlap IoU, candidate scoring, and Reciprocal Rank Fusion, plus storage schemas.
+- 🤝 **[CONTRIBUTING.md](file:///Users/yug/Downloads/MULTIMODAL-RAG-EVIDANCE-main/CONTRIBUTING.md)**: Local developer environment setup, prerequisites (FFmpeg, Tesseract, Docker), test execution guidelines, and conventional commit standards.
+
+---
+
+## 🔌 REST API Reference
+
+The backend exposes a fully typed OpenAPI / Swagger interface at `http://localhost:8000/docs`. Key endpoints include:
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/health` | Service health probe. Pass `?detailed=true` for live PostgreSQL and Neo4j connection diagnostics. |
+| `POST` | `/api/ingest` | Upload and ingest a file (`video`, `audio`, `pdf`, `image`) with background extraction. |
+| `GET` | `/api/ingest/status/{job_id}` | Query current ingestion progress and error details for a specific background job. |
+| `GET` | `/api/ingest/batch/{batch_id}` | Query status across multiple concurrently ingested files in a batch. |
+| `POST` | `/api/query` | Execute hybrid vector + graph cross-modal retrieval with verified citations. |
+| `POST` | `/api/compare` | Run side-by-side comparison between multimodal graph RAG and flat-text baseline. |
+| `GET` | `/api/sessions` | List all scoped chat sessions belonging to the authenticated user. |
+| `POST` | `/api/sessions` | Initialize a new scoped chat session. |
+| `GET` | `/api/sessions/{id}/messages` | Retrieve conversation message history for a specific chat session. |
+| `POST` | `/api/sessions/{id}/query` | Ask a question inside a scoped chat session against attached sources. |
+| `GET` | `/api/sessions/{id}/export` | Export session conversation and evidence citations in `json` or `markdown` format. |
+| `DELETE`| `/api/sessions/{id}` | Permanently delete a chat session and dissociate attached sources. |
+| `GET` | `/api/graph` | Fetch nodes and edges from the Neo4j knowledge graph for force-directed visualization. |
+| `GET` | `/api/graph/entities/search` | Search knowledge graph entities by prefix/alias with relationship degree ranking. |
+| `GET` | `/api/dashboard/stats` | Aggregated corpus metrics (total evidence units, entities, events, modality breakdown). |
+| `POST` | `/api/dashboard/reset` | Guarded database reset utility (requires `X-Confirm-Reset: true` header). |
 
 ---
 
