@@ -2,10 +2,19 @@ import os
 from neo4j import AsyncGraphDatabase
 
 
-def get_driver():
+def get_driver(uri: str | None = None, auth: tuple[str, str] | None = None):
+    raw_uri = uri or os.environ.get("NEO4J_URI", "bolt://127.0.0.1:7687")
+    # Normalize localhost to 127.0.0.1 to avoid macOS IPv6 (::1) socket resolution issues with Docker
+    if "://localhost:" in raw_uri:
+        raw_uri = raw_uri.replace("://localhost:", "://127.0.0.1:")
+    user = os.environ.get("NEO4J_USER", "neo4j")
+    password = os.environ.get("NEO4J_PASSWORD", "ragdb_neo4j")
+    auth_tuple = auth or (user, password)
     return AsyncGraphDatabase.driver(
-        os.environ.get("NEO4J_URI", "bolt://localhost:7687"),
-        auth=(os.environ.get("NEO4J_USER", "neo4j"), os.environ.get("NEO4J_PASSWORD", "ragdb_neo4j")),
+        raw_uri,
+        auth=auth_tuple,
+        max_connection_lifetime=3600,
+        keep_alive=True,
     )
 
 
