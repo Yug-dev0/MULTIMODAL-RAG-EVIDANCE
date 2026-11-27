@@ -1,7 +1,8 @@
 import json
 import os
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from openai import OpenAI
 from pydantic import BaseModel
 from app.api.auth import get_current_user, User
@@ -135,3 +136,56 @@ async def delete_session(session_id: str, user: User = Depends(get_current_user)
         await db.delete(chat_session)
         await db.commit()
     return {"status": "ok"}
+
+
+@router.get("/sessions/{session_id}/export")
+async def export_session(
+    session_id: str,
+    format: str = Query("json", description="Export format: 'json' or 'markdown'"),
+    user: User = Depends(get_current_user),
+):
+    """Exports chat session messages and citations as JSON or formatted Markdown."""
+    async with get_session() as db:
+        sess_uuid = uuid.UUID(session_id)
+        chat_session = await get_chat_session(db, sess_uuid, user.uid)
+        if chat_session is None:
+            raise HTTPException(status_code=404, detail="chat session not found")
+        messages = await get_chat_messages(db, sess_uuid)
+
+    if format.lower() in ("markdown", "md"):
+        lines = [
+            f"# 💬 {chat_session.title}",
+            f"**Session ID:** `{chat_session.id}`  ",
+            f"**Exported Date:** `{_utc_iso(chat_session.updated_at)}`",
+            "",
+            "---",
+            "",
+        ]
+        for msg in messages:
+            role_header = "### 👤 User" if msg["role"] == "user" else "### 🤖 Assistant"
+            lines.append(role_header)
+            lines.append("")
+            lines.append(msg["content"])
+            lines.append("")
+            if msg.get("citations"):
+                lines.append("**Grounded Evidence Citations:**")
+                for c in msg["citations"]:
+                    mod = c.get("modality", "evidence")
+                    loc = (
+                        f"Page {c.get('page_number')}"
+                        if c.get("page_number")
+                        else f"{c.get('timestamp_start', 0):.1f}s - {c.get('timestamp_end', 0):.1f}s"
+                    )
+                    lines.append(f"- `[{mod.upper()} | {loc}]` {c.get('content', '')}")
+                lines.append("")
+            lines.append("---")
+            lines.append("")
+        return PlainTextResponse("\n".join(lines), media_type="text/markdown")
+
+    return {
+        "session_id": str(chat_session.id),
+        "title": chat_session.title,
+        "created_at": _utc_iso(chat_session.created_at),
+        "updated_at": _utc_iso(chat_session.updated_at),
+        "messages": messages,
+    }
