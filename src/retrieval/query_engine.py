@@ -9,6 +9,7 @@ provenanced evidence bundle plus a grounded natural-language answer.
 from __future__ import annotations
 
 import logging
+import time
 
 import config
 from src.enrichment.embeddings import embed_text, embed_text_clip
@@ -54,29 +55,47 @@ def _to_bundle(unit: EvidenceUnit, index: int) -> dict:
 def run_query(
     query: str, *, sqlite: SQLiteStore, vectors: VectorStore, graph: GraphStore, top_k: int | None = None
 ) -> dict:
+    t_start = time.perf_counter()
     top_k = top_k or config.FINAL_TOP_K
+
+    t0 = time.perf_counter()
     query_text_vector = embed_text(query)
     query_clip_vector = embed_text_clip(query)
+    embed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
+    t0 = time.perf_counter()
     text_hits = vectors.query_text(query_text_vector, top_k=config.RETRIEVAL_TOP_K_TEXT)
     image_hits = vectors.query_image(query_clip_vector, top_k=config.RETRIEVAL_TOP_K_IMAGE)
     event_hits = vectors.query_events(query_text_vector, top_k=3)
+    vec_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     vector_hits: dict[str, float] = {}
     for uid, sim in list(text_hits) + list(image_hits):
         vector_hits[uid] = max(vector_hits.get(uid, 0.0), sim)
 
+    t0 = time.perf_counter()
     entity_names = _entities_for_query(query, graph)
     graph_hits: dict[str, float] = {}
     for name in entity_names:
         for uid, info in graph.traverse_from_entity(name, hops=config.GRAPH_TRAVERSAL_HOPS).items():
             graph_hits[uid] = max(graph_hits.get(uid, 0.0), info["confidence"])
+    graph_ms = round((time.perf_counter() - t0) * 1000.0, 2)
 
     candidate_ids = set(vector_hits) | set(graph_hits)
     if not candidate_ids:
+        total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
         return {
             "answer": "No relevant evidence was found in the ingested corpus for this query.",
-            "evidence": [], "events": [], "query_entities": entity_names,
+            "evidence": [],
+            "events": [],
+            "query_entities": entity_names,
+            "timings_ms": {
+                "embed": embed_ms,
+                "vector_search": vec_ms,
+                "graph_traversal": graph_ms,
+                "synthesis": 0.0,
+                "total": total_ms,
+            },
         }
 
     units = {u.id: u for u in sqlite.get_many(list(candidate_ids))}
@@ -102,11 +121,22 @@ def run_query(
             events.append(event)
 
     evidence_bundles = [_to_bundle(u, i) for i, u in enumerate(ranked_units)]
+
+    t0 = time.perf_counter()
     answer = get_llm_provider().synthesize_answer(query, evidence_bundles)
+    synthesis_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
 
     return {
         "answer": answer,
         "evidence": evidence_bundles,
         "events": [e.model_dump() for e in events],
         "query_entities": entity_names,
+        "timings_ms": {
+            "embed": embed_ms,
+            "vector_search": vec_ms,
+            "graph_traversal": graph_ms,
+            "synthesis": synthesis_ms,
+            "total": total_ms,
+        },
     }
