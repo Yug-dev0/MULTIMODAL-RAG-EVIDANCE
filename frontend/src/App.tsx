@@ -18,6 +18,7 @@ import { TimelinePage } from "./components/pages/TimelinePage";
 import { useIngestionJobs } from "./hooks/useIngestionJobs";
 import { useTheme } from "./hooks/useTheme";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ToastProvider } from "./context/ToastContext";
 import { Login } from "./components/Login";
 
 // The canvas graph renderer is deferred to a separate chunk so it never
@@ -188,7 +189,9 @@ function MainApp() {
 export default function App() {
   return (
     <AuthProvider>
-      <MainApp />
+      <ToastProvider>
+        <MainApp />
+      </ToastProvider>
     </AuthProvider>
   );
 }
