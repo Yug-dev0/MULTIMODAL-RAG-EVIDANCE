@@ -81,6 +81,8 @@ def main() -> None:
     sub.add_parser("link", help="Run cross-modal linking + event assembly over the whole corpus")
     sub.add_parser("reset", help="Wipe SQLite + Chroma and start fresh")
     sub.add_parser("stats", help="Print corpus stats")
+    export_p = sub.add_parser("export", help="Export corpus units and events to JSON file")
+    export_p.add_argument("--output", default="corpus_export.json", help="Path to export JSON file")
 
     args = parser.parse_args()
 
@@ -119,6 +121,18 @@ def main() -> None:
         except Exception:
             pass
         print("═" * 56 + "\n")
+        return
+
+    if args.command == "export":
+        import json
+        units = [u.model_dump() for u in sqlite.all()]
+        events = [e.model_dump() for e in sqlite.all_events()]
+        sources = [dict(s) for s in sqlite.source_files()]
+        payload = {"sources": sources, "evidence_units": units, "knowledge_events": events}
+        out_path = Path(args.output)
+        with open(out_path, "w", encoding="utf-8") as f:
+            json.dump(payload, f, indent=2, default=str)
+        logger.info("Exported %d units and %d events to %s", len(units), len(events), out_path)
         return
 
     if args.command == "ingest":
