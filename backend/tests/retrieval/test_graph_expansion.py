@@ -40,3 +40,10 @@ async def test_evidence_linked_to_entities_and_graph_expand():
     expanded = await graph_expand(driver, [evidence_id], hops=1)
     assert other_id in expanded
     await driver.close()
+
+
+async def test_graph_expand_empty_seeds_returns_empty():
+    from unittest.mock import MagicMock
+    driver = MagicMock()
+    assert await graph_expand(driver, []) == []
+    assert await evidence_linked_to_entities(driver, []) == []
