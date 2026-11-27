@@ -54,7 +54,10 @@ def extract_keyframes(video_path: str, out_dir: str) -> list[Keyframe]:
     scene_manager.add_detector(ContentDetector(threshold=27.0))
     scene_manager.detect_scenes(video)
     scenes = scene_manager.get_scene_list()
-    timestamps = _select_keyframe_timestamps(scenes, video.duration.get_seconds())
+    duration_sec = getattr(video.duration, "seconds", None)
+    if duration_sec is None:
+        duration_sec = video.duration.get_seconds()
+    timestamps = _select_keyframe_timestamps(scenes, duration_sec)
 
     frames = []
     for i, ts in enumerate(timestamps):
